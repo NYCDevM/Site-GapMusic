@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>GapMusic Player</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <link href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css" rel="stylesheet" />
+  <style>
+    :root {
+      --bg:#111c27;--card:#20313f;--card-hover:#2b4050;--primary:#32a9e8;--pink:#f06488;--primary-glow:rgba(50,169,232,.16);--text:#f4f8fc;--muted:#9baab7;--border:rgba(255,255,255,.09);
+    }
+    * { box-sizing: border-box; font-family: 'Vazirmatn', sans-serif; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0; padding: 0 0 130px 0;
+      background:radial-gradient(ellipse at 50% -10%,#3b5d70 0,#1b2b39 38%,var(--bg) 78%);color:var(--text);
+      overflow-x: hidden;
+    }
+    header {
+      position: sticky; top: 0; z-index: 20;
+      background:rgba(16,27,37,.88);backdrop-filter:blur(18px);
+      padding: 14px max(18px, calc((100vw - 760px)/2)) 12px;
+      border-bottom: 1px solid var(--border);
+    }
+    .top-bar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+    .brand { font-size: 18px; font-weight: 800; display: flex; align-items: center; gap: 8px; }
+    .brand span { color: var(--primary); }
+    .random-btn {
+      background: var(--card); border: 1px solid var(--border); color: var(--text);
+      padding: 6px 12px; border-radius: 20px; font-size: 12px; cursor: pointer;
+    }
+    .search-box {
+      width: 100%; background: var(--card); border: 1px solid var(--border);
+      color: var(--text); padding: 10px 14px; border-radius: 12px; font-size: 14px; outline: none;
+    }
+    .search-box:focus { border-color: var(--primary); }
+    .tabs { display: flex; gap: 8px; margin-top: 10px; }
+    .tab {
+      flex: 1; text-align: center; padding: 7px; border-radius: 10px;
+      background: var(--card); color: var(--muted); font-size: 13px; font-weight: 600; cursor: pointer;
+      border: 1px solid transparent;
+    }
+    .tab.active {background:var(--primary-glow);color:#70caff;border-color:rgba(50,169,232,.36)}
+    .tab-admin{display:none}.tab-admin.visible{display:block}
+    .auth-actions{display:flex;gap:8px;align-items:center}.login-btn{border:1px solid var(--border);background:var(--card);color:var(--text);padding:8px 12px;border-radius:12px;text-decoration:none;font-size:12px}.login-btn:hover{background:var(--card-hover)}
+
+    .song-list {max-width:760px;margin:auto;padding:8px 18px;display:flex;flex-direction:column;gap:4px}
+    .song-card::before{content:'♫';width:42px;height:42px;flex:none;border-radius:9px;display:grid;place-items:center;color:#fff;font-size:19px;background:linear-gradient(145deg,#28a1bd,#244452 55%,#9f3d61);box-shadow:0 5px 16px #0003}
+    .song-card:nth-child(3n+2)::before{background:linear-gradient(145deg,#91424f,#343347 55%,#171d25)}.song-card:nth-child(3n)::before{background:linear-gradient(145deg,#2d7482,#21404c 55%,#ad3d4b)}
+    .song-card {
+      background:transparent;border:1px solid transparent;border-radius:13px;padding:8px 9px;display:flex;align-items:center;justify-content:space-between;gap:9px;
+      transition: 0.2s;
+    }
+    .song-card:hover,.song-card.playing{border-color:var(--border);background:rgba(255,255,255,.09)}
+    .song-info { flex: 1; min-width: 0; cursor: pointer; }
+    .song-title{font-size:13px;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.song-artist{font-size:11px;color:var(--muted);margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .actions { display: flex; align-items: center; gap: 6px; }
+    .icon-btn {
+      width:31px;height:31px;border-radius:50%;border:1px solid transparent;
+      background:transparent;color:#c4d1dc;display:flex;align-items:center;justify-content:center;
+      cursor: pointer; font-size: 15px;
+    }
+    .icon-btn.play{background:var(--primary);color:#fff;border:0;font-weight:bold}
+
+    /* Player Bar */
+    .player-bar {
+      position: fixed; bottom: 76px; left: 10px; right: 10px; z-index: 30;
+      background:rgba(23,40,54,.96);backdrop-filter:blur(24px);
+      border-top: 1px solid var(--border); padding: 10px 16px 14px;
+      display:none;flex-direction:column;gap:8px;width:calc(100% - 20px);max-width:520px;margin:auto;border:1px solid var(--border);border-radius:18px;padding:11px 14px calc(12px + env(safe-area-inset-bottom));box-shadow:0 16px 60px #0007;bottom:10px;left:10px;right:10px
+    }
+    .player-bar.visible { display:flex; }
+    .mini-player-top{display:flex;align-items:center;gap:10px}.mini-art{width:43px;height:43px;flex:none;border-radius:9px;display:grid;place-items:center;background:linear-gradient(140deg,#55c4df,#b94e83);font-size:22px}.mini-info{flex:1;min-width:0;display:flex;flex-direction:column}.mini-info strong,.mini-info small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.mini-info strong{font-size:12px}.mini-info small{font-size:10px;color:var(--muted)}.mini-heart,.mini-play{background:none;border:0;color:#9bdafa;font-size:20px;padding:5px;cursor:pointer}.mini-play{width:34px;height:34px;border-radius:50%;background:#f3f6f8;color:#152634;font-size:15px}
+    .player-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .player-meta { flex: 1; min-width: 0; }
+    .player-title { font-size: 13px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .player-artist { font-size: 11px; color: var(--primary); }
+    .player-controls { display: flex; align-items: center; gap: 10px; }
+    .ctrl-btn {
+      background: none; border: none; color: var(--text); font-size: 18px; cursor: pointer; padding: 4px;
+    }
+    .ctrl-btn.main {
+      width:40px;height:40px;border-radius:50%;background:#f1f5f7;color:#16232e;
+      display: flex; align-items: center; justify-content: center; font-size: 16px;
+    }
+    .progress-wrap { display: flex; align-items: center; gap: 8px; font-size: 11px; color: var(--muted); }
+    input[type="range"] { flex: 1; accent-color: var(--primary); height: 4px; }
+    .empty-msg { text-align: center; color: var(--muted); padding: 40px 20px; font-size: 14px; }
+    .hero{max-width:760px;margin:12px auto 10px;padding:8px 18px 17px;text-align:center}.hero-art{display:none}.hero h1{font-size:19px;margin:0}.hero p{color:var(--muted);font-size:12px;margin:3px 0 0}.welcome-card{max-width:720px;margin:8px auto 14px;padding:15px 17px;border:1px solid rgba(119,205,247,.25);border-radius:18px;background:linear-gradient(120deg,rgba(47,142,194,.48),rgba(80,72,111,.48) 60%,rgba(173,72,100,.42));box-shadow:0 12px 40px #05101d55;text-align:center}.welcome-card b{font-size:18px}.welcome-card p{margin:2px 0 8px;color:#d5e5ef;font-size:12px}.welcome-card button{border:0;border-radius:9px;background:#f6f9fc;color:#243747;padding:6px 15px;font-weight:700;cursor:pointer}.quick-links{max-width:720px;margin:0 auto 12px;padding:0 18px;display:grid;grid-template-columns:1fr 1fr;gap:7px}.quick-link{border:1px solid var(--border);border-radius:12px;background:rgba(255,255,255,.08);color:#e6edf4;padding:10px;text-align:center;font-size:12px;cursor:pointer}.section-head{max-width:760px;margin:0 auto;padding:0 20px;display:flex;justify-content:space-between;align-items:center}.section-head small{color:var(--muted)}
+    .admin-upload{display:none;max-width:720px;margin:16px auto;padding:18px;border:1px solid var(--border);background:var(--card);border-radius:18px}.admin-upload.visible{display:block}.admin-upload h3{margin:0 0 5px}.admin-upload p{font-size:12px;color:var(--muted);margin:0 0 12px}.upload-row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.upload-row input{max-width:100%;color:var(--muted)}.upload-btn{background:var(--primary);color:white;border:0;border-radius:11px;padding:10px 16px;font-weight:700;cursor:pointer}.notice{font-size:12px;color:var(--muted);margin-top:9px}
+    .bottom-nav{position:fixed;z-index:25;bottom:0;left:0;right:0;height:64px;padding:6px 12px calc(6px + env(safe-area-inset-bottom));display:flex;justify-content:space-around;align-items:center;background:rgba(18,31,43,.97);border-top:1px solid var(--border);backdrop-filter:blur(18px)}.bottom-nav button{border:0;background:none;color:var(--muted);font:inherit;font-size:10px;display:flex;flex-direction:column;align-items:center;gap:1px;cursor:pointer}.bottom-nav button strong{font-size:19px;line-height:1.2;color:var(--primary)}body{padding-bottom:165px}.section-head{margin-top:5px}
+    @media(min-width:760px){header{position:relative;border:0}.player-bar{left:50%;right:auto;width:min(100% - 30px,520px);transform:translateX(-50%);bottom:84px}.bottom-nav{left:50%;right:auto;transform:translateX(-50%);width:min(100%,520px);border-radius:18px 18px 0 0}}
+  </style>
+</head>
+<body>
+  <header>
+    <div class="top-bar">
+      <div class="brand">GapMusic <span>●</span></div>
+      <div class="auth-actions"><a id="googleLogin" class="login-btn" href="/auth/google" style="display:none">ورود با گوگل</a><button id="googleLogout" class="login-btn" onclick="logoutGoogle()" style="display:none">خروج مدیر</button><button class="random-btn" onclick="playRandom()">🎲 موزیک شانسی</button></div>
+    </div>
+    <input type="text" id="searchInput" class="search-box" placeholder="🔍 جستجوی نام آهنگ یا خواننده..." oninput="onSearch()" />
+    <div class="tabs">
+      <div class="tab active" id="tabAll" onclick="switchTab('all')">🎵 همه آهنگ‌ها</div>
+      <div class="tab" id="tabFav" onclick="switchTab('fav')">❤️ پلی‌لیست من</div>
+      <div class="tab tab-admin" id="tabDb" onclick="switchTab('db')">📂 دیتابیس دستی</div>
+    </div>
+  </header>
+
+  <section class="hero"><h1>به GapMusic خوش آمدی</h1><p>موزیک مورد علاقه‌ات همیشه همراهته</p></section>
+  <section class="welcome-card"><b>GapMusic Player</b><p>آرشیو آهنگ‌های مورد علاقه‌ات</p><button onclick="playRandom()">▶ پخش شانسی</button></section>
+  <nav class="quick-links"><button class="quick-link" onclick="switchTab('all')">▤　کل آرشیو</button><button class="quick-link" onclick="switchTab('fav')">♡　لایک‌شده‌ها</button><button class="quick-link" onclick="loadPopular()">◷　پربازدیدها</button><button class="quick-link" onclick="playRandom()">⤨　پخش شانسی</button></nav>
+  <section id="adminUpload" class="admin-upload"><h3>افزودن دیتابیس دستی</h3><p>فایل JSON یا SQLite را انتخاب کنید. قبل از جایگزینی نسخه پشتیبان ساخته می‌شود و منبع انتخابی در اجرای بعدی هم استفاده خواهد شد.</p><div class="upload-row"><input id="dbFile" type="file" accept=".json,application/json,.sqlite,.sqlite3,.db"><button class="upload-btn" onclick="uploadDatabase()">بارگذاری دیتابیس</button></div><div id="uploadNotice" class="notice"></div></section>
+  <div class="section-head"><strong>آهنگ‌ها</strong><small id="songCount">در حال بارگذاری</small></div>
+
+  <div id="songList" class="song-list">
+    <div class="empty-msg">در حال بارگذاری موزیک‌ها...</div>
+  </div>
+
+  <div id="playerBar" class="player-bar">
+    <div class="mini-player-top"><div class="mini-art">♫</div><div class="mini-info"><strong id="miniTitle">GapMusic</strong><small id="miniArtist">انتخاب آهنگ</small></div><button class="mini-heart" onclick="toggleCurrentFav()">♡</button><button id="miniPlay" class="mini-play" onclick="togglePlay()">▶</button></div>
+    <div class="player-top">
+      <div class="player-meta">
+        <div class="player-title" id="pTitle">انتخاب آهنگ</div>
+        <div class="player-artist" id="pArtist">GapMusic</div>
+      </div>
+      <div class="player-controls">
+      <button class="ctrl-btn" onclick="playPrev()" title="قبلی">⏮</button>
+        <button class="ctrl-btn main" id="playPauseBtn" onclick="togglePlay()">▶</button>
+        <button class="ctrl-btn" onclick="playNext()" title="بعدی">⏭</button>
+      </div>
+    </div>
+    <div class="progress-wrap">
+      <span id="curTime">0:00</span>
+      <input type="range" id="seekBar" value="0" min="0" max="100" oninput="seekAudio()" />
+      <span id="durTime">0:00</span>
+    </div>
+  </div>
+  <nav class="bottom-nav"><button onclick="switchTab('all')"><strong>⌂</strong>خانه</button><button onclick="loadPopular()"><strong>⌕</strong>جست‌وجو</button><button onclick="playRandom()"><strong>➤</strong>پخش</button><button onclick="switchTab('fav')"><strong>♡</strong>کتابخانه</button><button onclick="document.getElementById('googleLogin').click()"><strong>◉</strong>حساب</button></nav>
+
+  <audio id="audioPlayer" preload="none"></audio>
+
+  <script>
+    const tg = null;
+    if (tg) {
+      tg.ready();
+      tg.expand();
+    }
+
+    const initData = tg?.initData || '';
+    const userId = tg?.initDataUnsafe?.user?.id || '';
+    const authParams = `init_data=${encodeURIComponent(initData)}&user_id=${encodeURIComponent(userId)}`;
+    const API_BASE = new URLSearchParams(location.search).get('api') || localStorage.getItem('gapmusic_api_base') || '';
+    if(new URLSearchParams(location.search).has('api'))localStorage.setItem('gapmusic_api_base',API_BASE);
+    const apiUrl = route => `${API_BASE.replace(/\/$/, '')}${route}`;
+
+    let currentTab = 'all';
+    let currentSongs = [];
+    let favoriteIds = new Set();
+    let currentIndex = -1;
+    let searchTimer = null;
+
+    const audio = document.getElementById('audioPlayer');
+    const playPauseBtn = document.getElementById('playPauseBtn');
+    const seekBar = document.getElementById('seekBar');
+
+    async function loadFavorites() {
+      try {
+        if(!API_BASE){favoriteIds=new Set(JSON.parse(localStorage.getItem('gapmusic_favorites')||'[]'));if(currentTab==='fav'){currentSongs=JSON.parse(localStorage.getItem('gapmusic_library')||'[]').filter(s=>favoriteIds.has(s.id));renderSongs()}return}
+        const res = await fetch(apiUrl(`/api/favorites?init_data=${encodeURIComponent(initData)}&user_id=${userId}`));
+        const data = await res.json();
+        favoriteIds = new Set(data.favorite_ids || []);
+        if (currentTab === 'fav') {
+          currentSongs = data.items || [];
+          renderSongs();
+        }
+      } catch (e) {}
+    }
+
+    async function loadSongs(q = '') {
+      const listEl = document.getElementById('songList');
+      try {
+        if(!API_BASE){const r=await fetch('./songs_db.json');if(!r.ok)throw new Error('songs_db.json not found');const db=await r.json();const all=(Array.isArray(db)?db:(db.songs||db.items||[])).map(s=>({...s,title:s.title||s.name||'نامشخص',performer:s.performer||s.artist||'نامشخص',uid:s.uid||String(s.id),url:s.url||s.audio_url||s.src||'',plays:Number(s.plays)||0}));localStorage.setItem('gapmusic_library',JSON.stringify(all));const term=q.trim().toLowerCase();currentSongs=all.filter(s=>!term||`${s.title} ${s.performer}`.toLowerCase().includes(term)).slice(0,120);document.getElementById('songCount').textContent=`${all.length} آهنگ`;renderSongs();return}
+        const res = await fetch(apiUrl(`/api/songs?q=${encodeURIComponent(q)}&limit=60`));
+        const data = await res.json();
+        currentSongs = data.items || [];
+        document.getElementById('songCount').textContent = `${data.total || currentSongs.length} آهنگ`;
+        renderSongs();
+      } catch (e) {
+        listEl.innerHTML = '<div class="empty-msg">خطا در دریافت لیست موزیک‌ها</div>';
+      }
+    }
+
+    async function loadPopular(){if(!API_BASE){const songs=JSON.parse(localStorage.getItem('gapmusic_library')||'[]');currentSongs=[...songs].sort((a,b)=>b.plays-a.plays).slice(0,120);document.getElementById('songCount').textContent='پربازدیدها';renderSongs();return}currentTab='all';document.getElementById('tabAll').classList.add('active');document.getElementById('tabFav').classList.remove('active');const listEl=document.getElementById('songList');try{const res=await fetch(apiUrl('/api/songs?filter=popular&limit=60'));const data=await res.json();currentSongs=data.items||[];document.getElementById('songCount').textContent='پربازدیدها';renderSongs()}catch(e){listEl.innerHTML='<div class="empty-msg">خطا در دریافت آهنگ‌ها</div>'}}
+
+    if(API_BASE)fetch(apiUrl(`/api/config?${authParams}`)).then(r=>r.json()).then(c=>{if(c.is_admin){document.getElementById('adminUpload').classList.add('visible');document.getElementById('tabDb').classList.add('visible')}if(c.google_login_enabled){if(c.admin_email)document.getElementById('googleLogout').style.display='inline-block';else document.getElementById('googleLogin').style.display='inline-block'}}).catch(()=>{});
+    async function logoutGoogle(){if(API_BASE)await fetch(apiUrl('/auth/logout'),{method:'POST'});location.reload()}
+    async function uploadDatabase(){
+      const input=document.getElementById('dbFile'),notice=document.getElementById('uploadNotice'),file=input.files[0];
+      if(!file){notice.textContent='ابتدا فایل JSON یا SQLite را انتخاب کنید.';return}
+      try{if(!API_BASE)throw new Error('GitHub Pages سرور ندارد. برای بارگذاری فایل دیتابیس، بک‌اند لازم است.');let response;if(/\.(sqlite|sqlite3|db)$/i.test(file.name)){response=await fetch(apiUrl(`/api/admin/database/sqlite?${authParams}&filename=${encodeURIComponent(file.name)}`),{method:'POST',headers:{'Content-Type':'application/octet-stream'},body:file})}else{const parsed=JSON.parse(await file.text());const songs=Array.isArray(parsed)?parsed:(parsed.songs||parsed.items);if(!Array.isArray(songs))throw new Error('آرایه آهنگ‌ها در فایل پیدا نشد.');response=await fetch(apiUrl('/api/admin/database'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({songs,filename:file.name,init_data:initData,user_id:userId})})}const result=await response.json();if(!response.ok)throw new Error(result.detail||'بارگذاری ناموفق بود.');notice.textContent=`دیتابیس ${result.filename||file.name} فعال شد؛ ${result.count} آهنگ قابل پخش.`;loadSongs(document.getElementById('searchInput').value)}catch(e){notice.textContent=`خطا: ${e.message}`}
+    }
+
+    function switchTab(tab) {
+      currentTab = tab;
+      document.getElementById('tabAll').classList.toggle('active', tab === 'all');
+      document.getElementById('tabFav').classList.toggle('active', tab === 'fav');
+      document.getElementById('tabDb').classList.toggle('active', tab === 'db');
+      document.getElementById('adminUpload').classList.toggle('visible', tab === 'db' && document.getElementById('tabDb').classList.contains('visible'));
+      document.querySelector('.hero').style.display = tab === 'db' ? 'none' : '';
+      document.querySelector('.section-head').style.display = tab === 'db' ? 'none' : '';
+      document.getElementById('songList').style.display = tab === 'db' ? 'none' : '';
+      document.querySelector('.welcome-card').style.display = tab === 'all' ? '' : 'none';
+      document.querySelector('.quick-links').style.display = tab === 'all' ? '' : 'none';
+      if (tab === 'all') {
+        loadSongs(document.getElementById('searchInput').value);
+      } else {
+        loadFavorites();
+      }
+    }
+
+    function onSearch() {
+      clearTimeout(searchTimer);
+      searchTimer = setTimeout(() => {
+        if (currentTab !== 'all') switchTab('all');
+        else loadSongs(document.getElementById('searchInput').value);
+      }, 300);
+    }
+
+    function renderSongs() {
+      const listEl = document.getElementById('songList');
+      if (!currentSongs.length) {
+        listEl.innerHTML = '<div class="empty-msg">موزیکی یافت نشد 🎵</div>';
+        return;
+      }
+      listEl.innerHTML = currentSongs.map((s, idx) => {
+        const isPlaying = currentIndex === idx && !audio.paused;
+        const isFav = favoriteIds.has(s.id);
+        return `
+          <div class="song-card ${currentIndex === idx ? 'playing' : ''}">
+            <div class="song-info" onclick="playSong(${idx})">
+              <div class="song-title">${escapeHtml(s.title)}</div>
+              <div class="song-artist">${escapeHtml(s.performer)}</div>
+            </div>
+            <div class="actions">
+              <button class="icon-btn" onclick="toggleFav(${s.id}, this)" title="علاقه‌مندی">${isFav ? '❤️' : '🤍'}</button>
+              <button class="icon-btn" onclick="copySong('${escapeHtml(s.title)} — ${escapeHtml(s.performer)}')" title="کپی نام آهنگ">⧉</button>
+              <button class="icon-btn play" onclick="playSong(${idx})">${isPlaying ? '⏸' : '▶'}</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function playSong(idx) {
+      if (idx < 0 || idx >= currentSongs.length) return;
+      if (currentIndex === idx) {
+        togglePlay();
+        return;
+      }
+      currentIndex = idx;
+      const song = currentSongs[idx];
+      document.getElementById('pTitle').textContent = song.title;
+      document.getElementById('pArtist').textContent = song.performer;
+      document.getElementById('miniTitle').textContent=song.title; document.getElementById('miniArtist').textContent=song.performer;
+      document.getElementById('playerBar').classList.add('visible');
+
+      audio.src = song.url || (API_BASE ? apiUrl(`/api/stream/${encodeURIComponent(song.uid)}`) : '');
+      if(!audio.src){document.getElementById('playerBar').classList.remove('visible');if(song.file_id||song.from_chat_id&&song.message_id){const base=prompt('آدرس سرور پخش را وارد کن (مثال: https://music-api.example.com)');if(base){localStorage.setItem('gapmusic_api_base',base.replace(/\/$/,''));location.reload()}}else alert('این آهنگ فایل صوتی قابل پخش ندارد.');return}
+      audio.play().catch(() => {});
+      updateMediaSession(song);
+      renderSongs();
+    }
+
+    function togglePlay() {
+      if (!audio.src) return;
+      if (audio.paused) audio.play();
+      else audio.pause();
+    }
+
+    function playNext() {
+      if (!currentSongs.length) return;
+      const next = (currentIndex + 1) % currentSongs.length;
+      playSong(next);
+    }
+
+    function playPrev() {
+      if (!currentSongs.length) return;
+      const prev = (currentIndex - 1 + currentSongs.length) % currentSongs.length;
+      playSong(prev);
+    }
+
+    async function playRandom() {
+      try {
+        if(!API_BASE){if(!currentSongs.length)await loadSongs();const apiSongs=await fetch('./songs_db.json').then(r=>r.json());const items=Array.isArray(apiSongs)?apiSongs:(apiSongs.songs||[]);const playable=items.filter(s=>s.file_id||s.from_chat_id&&s.message_id);if(!playable.length){alert('برای پخش تصادفی، API پخش را متصل کنید.');return}const s=playable[Math.floor(Math.random()*playable.length)];currentSongs=[{...s,title:s.title||s.name,performer:s.performer||s.artist,uid:s.uid||String(s.id)},...currentSongs];playSong(0);return}
+        const res = await fetch(apiUrl('/api/random'));
+        const song = await res.json();
+        if (song.uid) {
+          currentSongs = [song, ...currentSongs];
+          playSong(0);
+        }
+      } catch (e) {}
+    }
+
+    async function toggleFav(songId, btn) {
+      try {
+        if(!API_BASE){if(favoriteIds.has(songId))favoriteIds.delete(songId);else favoriteIds.add(songId);localStorage.setItem('gapmusic_favorites',JSON.stringify([...favoriteIds]));btn.textContent=favoriteIds.has(songId)?'❤️':'🤍';if(currentTab==='fav')loadFavorites();return}
+        const res = await fetch(apiUrl(`/api/favorite/${songId}`), {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ init_data: initData, user_id: userId })
+        });
+        const data = await res.json();
+        if (data.liked) favoriteIds.add(songId);
+        else favoriteIds.delete(songId);
+        btn.textContent = data.liked ? '❤️' : '🤍';
+        if (currentTab === 'fav' && !data.liked) loadFavorites();
+      } catch (e) {}
+    }
+
+    async function toggleCurrentFav(){if(currentIndex<0)return;const s=currentSongs[currentIndex];await toggleFav(s.id,{set textContent(v){document.querySelector('.mini-heart').textContent=v}})}
+
+    async function copySong(text){try{await navigator.clipboard.writeText(text);alert('نام آهنگ کپی شد')}catch(e){alert(text)}}
+
+    // پشتیبانی از پخش پس‌زمینه و دکمه‌های صفحه قفل گوشی
+    function updateMediaSession(song) {
+      if ('mediaSession' in navigator) {
+        navigator.mediaSession.metadata = new MediaMetadata({
+          title: song.title,
+          artist: song.performer,
+          album: 'GapMusic'
+        });
+        navigator.mediaSession.setActionHandler('play', () => audio.play());
+        navigator.mediaSession.setActionHandler('pause', () => audio.pause());
+        navigator.mediaSession.setActionHandler('nexttrack', playNext);
+        navigator.mediaSession.setActionHandler('previoustrack', playPrev);
+      }
+    }
+
+    audio.addEventListener('play', () => { playPauseBtn.textContent = '⏸'; document.getElementById('miniPlay').textContent='Ⅱ'; renderSongs(); });
+    audio.addEventListener('pause', () => { playPauseBtn.textContent = '▶'; document.getElementById('miniPlay').textContent='▶'; renderSongs(); });
+    audio.addEventListener('play', () => { document.getElementById('miniPlay').textContent='Ⅱ'; });
+    audio.addEventListener('pause', () => { document.getElementById('miniPlay').textContent='▶'; });
+    audio.addEventListener('ended', playNext); // پخش خودکار آهنگ بعدی
+
+    audio.addEventListener('timeupdate', () => {
+      if (!audio.duration) return;
+      seekBar.value = (audio.currentTime / audio.duration) * 100;
+      document.getElementById('curTime').textContent = formatTime(audio.currentTime);
+      document.getElementById('durTime').textContent = formatTime(audio.duration);
+    });
+
+    function seekAudio() {
+      if (!audio.duration) return;
+      audio.currentTime = (seekBar.value / 100) * audio.duration;
+    }
+
+    function formatTime(sec) {
+      const m = Math.floor(sec / 60);
+      const s = Math.floor(sec % 60);
+      return `${m}:${s < 10 ? '0' : ''}${s}`;
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+    }
+
+    loadFavorites();
+    loadSongs();
+  </script>
+</body>
+</html>
